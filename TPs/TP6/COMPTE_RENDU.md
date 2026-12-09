@@ -2,8 +2,7 @@
 
 **Groupe :** G9  ·  **Membres :** Khamlich Zakaria  ·  **Date :** 09/12/2026
 
-> Remplissez chaque partie dans ce fichier, puis rendez-le avec la pull request du TP6.
-> Collez les sorties du terminal entre les lignes ``` (trois accents graves).
+> Environnement : macOS (Apple Silicon), Python 3.11.14, Docker Desktop 4.95.0.
 
 ---
 
@@ -32,16 +31,21 @@ Dernière ligne de `python -m pytest` après la mise en place :
 5 failed, 33 passed, 4 warnings in 9.12s
 ```
 
+Les 5 échecs viennent tous de `tests/test_docker.py` (les fichiers Docker et `ui/app.py` ne sont pas encore complétés). Les 33 tests des TP précédents passent toujours.
+
 ## 2. Image et conteneur (pendant le premier build)
 
 1. Quelle différence entre une image et un conteneur ?
-   Une **image** (`maintai:0.4.0`) est un paquet figé, immuable et en lecture seule construit par `docker build` à partir de la recette du `Dockerfile` (elle embarque Linux, Python 3.11, les bibliothèques figées et le code). Un **conteneur** est une instance en cours d'exécution lancée à partir de cette image par `docker run`, isolée avec ses propres processus, son système de fichiers et son interface réseau. Une même image permet de lancer plusieurs conteneurs distincts (comme `api` et `ui`).
+   Une **image** (`maintai:0.4.0`), c'est le paquet figé produit par `docker build` à partir du `Dockerfile` : il contient Linux, Python 3.11, les bibliothèques et le code, mais il ne tourne pas. Un **conteneur**, c'est une instance en marche lancée depuis cette image avec `docker run`, isolée avec ses propres processus et son propre réseau. À partir d'une seule image, on peut lancer plusieurs conteneurs (par exemple un pour l'API et un autre pour Streamlit).
+
 2. Pourquoi `COPY requirements-docker.txt` est-il placé avant `COPY maintai` ?
-   Chaque instruction du `Dockerfile` génère une couche mise en cache, et Docker réutilise les couches en cache uniquement jusqu'à la première couche modifiée. Comme les dépendances (`requirements-docker.txt`, dont l'installation par `pip install` est l'étape la plus longue) changent rarement alors que le code (`maintai/`, `ui/`) change fréquemment, copier `requirements-docker.txt` et lancer `RUN pip install` avant `COPY maintai` évite de réinstaller toutes les bibliothèques à chaque modification du code.
+   Chaque instruction du `Dockerfile` crée une couche mise en cache, et Docker réutilise ce cache jusqu'à la première couche qui change (toutes les suivantes sont alors reconstruites). Les bibliothèques changent rarement mais sont longues à installer (~36 s), alors que le code dans `maintai/` bouge souvent : installer `requirements-docker.txt` avant de copier le code évite de relancer `pip install` à chaque modification d'un fichier Python.
+
 3. Pourquoi `requirements-docker.txt` contient-il `scikit-learn==1.8.0` et pas `scikit-learn>=1.5` ?
-   L'artefact `models/model.joblib` a été sérialisé avec `joblib` par `scikit-learn==1.8.0` (vu au TP4). Avec `scikit-learn>=1.5`, un futur `docker build` installerait une version plus récente susceptible d'être incompatible à la désérialisation (`InconsistentVersionWarning`, changement interne d'attributs ou d'estimations, voire échec au chargement). Figer `scikit-learn==1.8.0` garantit la compatibilité binaire exacte avec le modèle entraîné.
+   Le fichier `model.joblib` a été entraîné et sauvegardé avec `scikit-learn 1.8.0`. Au TP4, on avait justement vu qu'en le rechargeant dans un environnement neuf qui avait installé `1.9.1`, on obtenait des `InconsistentVersionWarning` (avec le risque que le modèle ne se charge plus ou prédise différemment). Figer `==1.8.0` garantit que l'image utilise exactement la même version que l'entraînement.
+
 4. Pourquoi ni `mlflow`, ni `dvc`, ni `pytest` dans l'image ?
-   L'image `maintai:0.4.0` est destinée uniquement au **service en production** (exécuter l'API FastAPI et l'interface Streamlit), et non à l'entraînement (`mlflow`), au versionnement des données (`dvc`) ou à l'exécution des tests (`pytest`). Les exclure allège fortement l'image, accélère le `docker build` et réduit la surface d'attaque.
+   Dans le conteneur, on ne fait ni entraînement, ni suivi de runs (`mlflow`), ni versionnement des données (`dvc`), ni exécution des tests (`pytest`) : l'image sert uniquement à faire tourner l'API et l'interface. Ne pas les installer garde une image bien plus légère et raccourcit le build.
 
 ## 3. Sprint 1 : le Dockerfile
 
@@ -71,12 +75,12 @@ CMD ["uvicorn", "maintai.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 | Build | Durée | Taille de l'image (`docker images`) |
 |---|---|---|
-| premier build | `56,34 s` | `1.16 GB` (`253 MB` content size) |
-| après une modification de `maintai/predict.py` | `1,63 s` | `1.16 GB` (`253 MB` content size) |
+| premier build | `56,34 s` | `1.16 GB` |
+| après une modification de `maintai/predict.py` | `1,63 s` | `1.16 GB` |
 
 Que signifie `CACHED` dans le journal du second build ?
 
-`CACHED` indique que Docker a détecté que ni l'instruction ni les fichiers d'entrée de cette étape (`WORKDIR /app`, `COPY requirements-docker.txt .`, `RUN pip install --no-cache-dir -r requirements-docker.txt`) n'ont changé depuis le build précédent : il réutilise instantanément la couche stockée en cache local sans la réexécuter, et ne reconstruit qu'à partir de `COPY maintai ./maintai`.
+`CACHED` veut dire que Docker n'a pas refait l'étape : comme ni le `Dockerfile` sur ces lignes ni `requirements-docker.txt` n'ont changé depuis le premier build, il réutilise directement les couches déjà construites (notamment le `pip install`). Il ne reprend le travail qu'à partir de `COPY maintai ./maintai`, ce qui fait tomber le build de 56 s à moins de 2 s.
 
 ## 4. Sprint 1 : lancer un conteneur
 
@@ -84,40 +88,40 @@ Votre commande `docker run` :
 
 ```bash
 docker run -d --name maintai-api -p 8000:8000 --env-file .env -v "$PWD/models:/app/models:ro" maintai:0.4.0
-# (équivalent Windows cmd : docker run -d --name maintai-api -p 8000:8000 --env-file .env -v "%cd%\models:/app/models:ro" maintai:0.4.0)
 ```
+
+*(Sous macOS j'utilise `"$PWD/models:/app/models:ro"`, l'équivalent de `"%cd%\models:/app/models:ro"` sous Windows.)*
 
 | Essai | Réponse |
 |---|---|
-| `GET /health` | `HTTP 200` — `{"status":"ok","model_loaded":true}` |
-| `POST /v1/predict` sans clé | `HTTP 401` — `{"detail":"Clé API absente ou invalide"}` |
-| `POST /v1/predict` avec la clé | `HTTP 200` — `{"failure_probability":0.9475,"alert":true,"threshold":0.3,"model_version":"2026-12-09T15:47:09Z"}` |
+| `GET /health` | `200` — `{"status":"ok","model_loaded":true}` |
+| `POST /v1/predict` sans clé | `401` — `{"detail":"Clé API absente ou invalide"}` |
+| `POST /v1/predict` avec la clé | `200` — `{"failure_probability":0.9475,"alert":true,"threshold":0.3,"model_version":"2026-12-09T15:47:09Z"}` |
+
+Remarque : en testant d'abord `curl` avec `@releve.json`, j'ai eu une `422` parce que ce fichier de test contient `temperature_c: 500` (> 150). Avec un relevé valide comme celui par défaut (`72 °C, 6 mm/s, 85 %, 15000 h`), on obtient bien `200` et une probabilité de `0.9475`.
 
 **Piège 1.** Sans l'option `-v ...models...`, que répondent `/health` et `/v1/predict` ? Pourquoi ?
 
-Sans l'option `-v`, `GET /health` répond `HTTP 200` avec `{"status":"ok","model_loaded":false}` et `POST /v1/predict` (avec clé valide) répond `HTTP 503` avec `{"detail":"Modèle non chargé : lancez python -m maintai.train puis redémarrez l'API"}`. Cela s'explique par le fait que `models/` est exclu de l'image par `.dockerignore` : sans montage de volume, `/app/models/model.joblib` n'existe pas dans le conteneur, donc `Predictor.load()` lève `FileNotFoundError` au démarrage et l'API passe `model_loaded` à `false`.
+`/health` répond `200` mais avec `{"status":"ok","model_loaded":false}`, et `/v1/predict` (même avec la bonne clé) renvoie `503` : `{"detail":"Modèle non chargé : lancez python -m maintai.train puis redémarrez l'API"}`. Comme `models/` est exclu par `.dockerignore`, l'image ne contient pas `model.joblib` : sans le volume `-v`, le dossier `/app/models` est absent dans le conteneur, le chargement échoue au démarrage et l'API tourne sans modèle.
 
 **Piège 2.** Avec `--host 127.0.0.1`, que disent `docker logs test` et `http://localhost:8002/health` ? Pourquoi ?
 
-`docker logs test` affiche `INFO: Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)` (le serveur a bien démarré), mais l'appel à `http://localhost:8002/health` depuis le PC échoue avec une réponse vide (`curl: (56) Recv failure: Connection reset by peer`). Dans un conteneur isolé, `127.0.0.1` désigne uniquement la boucle locale interne **de ce conteneur** : `uvicorn` n'écoute pas sur l'interface réseau reliée au pont Docker du PC hôte. Il faut écouter sur `0.0.0.0` (toutes les interfaces du conteneur) pour que la redirection `-p 8002:8000` aboutisse.
+`docker logs test` affiche `INFO: Uvicorn running on http://127.0.0.1:8000` : uvicorn a bien démarré dans le conteneur. Pourtant, `http://localhost:8002/health` depuis le Mac échoue (`curl: (56) Recv failure: Connection reset by peer`, réponse vide). Dans un conteneur, `127.0.0.1` désigne uniquement le conteneur lui-même : uvicorn n'écoute pas sur l'interface réseau reliée au Mac, donc le port publié `-p 8002:8000` ne peut pas l'atteindre. Il faut `--host 0.0.0.0` pour écouter sur toutes les interfaces du conteneur.
 
 ## 5. Sprint 2 : Docker Compose
 
 Votre `compose.yaml` :
 
 ```yaml
-# MaintAI en deux conteneurs : l'API et l'interface Streamlit.
-# Lancer : docker compose up --build      Arrêter : docker compose down
-
 services:
   api:
     build: .
     image: maintai:0.4.0
-    env_file: .env # MAINTAI_API_KEY, comme au TP2
+    env_file: .env
     ports:
       - "8000:8000"
     volumes:
-      - ./models:/app/models:ro # PC:conteneur
+      - ./models:/app/models:ro
 
   ui:
     image: maintai:0.4.0
@@ -140,6 +144,8 @@ services:
       - api
 ```
 
+*(On garde bien `python -m streamlit` dans `command`, sinon `sys.path` ne contient que `ui/` et l'erreur `No module named 'maintai'` vue au TP3 revient.)*
+
 Sortie de `docker compose ps` :
 
 ```
@@ -150,7 +156,7 @@ tp6-ui-1    maintai:0.4.0   "python -m streamlit…"   ui        2 seconds ago  
 
 Quelle URL affiche la barre latérale de l'interface ? D'où vient-elle ?
 
-La barre latérale affiche `http://api:8000`. Elle provient de la variable d'environnement `MAINTAI_API_URL: http://api:8000` définie dans le service `ui` de `compose.yaml` et lue au démarrage de `ui/app.py` grâce à `os.getenv("MAINTAI_API_URL", "http://localhost:8000")`.
+La barre latérale affiche directement `http://api:8000` (au lieu de `http://localhost:8000`). Elle vient de la variable d'environnement `MAINTAI_API_URL: http://api:8000` passée au service `ui` dans `compose.yaml` et lue dans `ui/app.py` via `os.getenv("MAINTAI_API_URL", "http://localhost:8000")` — cela règle d'ailleurs la limite qu'on avait notée à la fin du TP3 où l'URL était encore codée en dur sur `localhost`.
 
 Résultat des deux commandes `docker compose exec ui ...` (avec `api` puis avec `localhost`). Pourquoi la seconde échoue-t-elle ?
 
@@ -162,29 +168,33 @@ $ docker compose exec ui python -c "import httpx; print(httpx.get('http://localh
 httpx.ConnectError: [Errno 111] Connection refused
 ```
 
-Depuis l'intérieur du conteneur `ui`, `localhost` désigne **le conteneur `ui` lui-même**, dans lequel ne tourne que Streamlit sur le port `8501` (rien n'écoute sur le port `8000` de `ui`). Dans le navigateur, `http://localhost:8000` fonctionne car le navigateur s'exécute sur le **PC hôte**, où le port `8000` du conteneur `api` est publié (`- "8000:8000"`). Entre conteneurs sur le réseau virtuel créé par Compose (`tp6_default`), la résolution DNS interne de Docker permet à `ui` de joindre l'API par son nom de service : `http://api:8000`. Quant à `docker compose down`, elle arrête et supprime les conteneurs (`tp6-ui-1`, `tp6-api-1`) ainsi que le réseau `tp6_default`, tout en conservant l'image `maintai:0.4.0` et les fichiers montés sur le PC.
+La première marche parce que Compose met `api` et `ui` sur un même réseau (`tp6_default`) où chaque service est joignable par son nom (`api`). La seconde échoue avec `Connection refused` parce que la commande s'exécute **dans le conteneur `ui`** : pour `ui`, `localhost` c'est lui-même, et rien ne tourne sur son port `8000` (il ne fait tourner que Streamlit sur `8501`). Dans le navigateur, `http://localhost:8000` fonctionne parce que le navigateur tourne sur le Mac, sur lequel le port `8000` du conteneur `api` est publié.
+
+Enfin, `docker compose down` arrête et supprime les deux conteneurs (`tp6-ui-1`, `tp6-api-1`) ainsi que le réseau `tp6_default`, mais conserve l'image `maintai:0.4.0` et nos fichiers sur le disque.
 
 Dernière ligne de `python -m pytest` à la fin du sprint 2 :
 
 ```
-38 passed, 4 warnings in 8.98s
+======================== 38 passed, 4 warnings in 8.90s ========================
 ```
 
 ## 6. Décision : l'ADR 005
 
 Dans `docs/adr/005-image-docker.md`. Résumez ici votre décision en deux phrases :
 
-Nous avons choisi de n'embarquer dans l'image `maintai:0.4.0` que l'environnement d'exécution (`python:3.11-slim` et `requirements-docker.txt` aux versions figées) ainsi que le code (`maintai/` et `ui/`), en excluant via `.dockerignore` le modèle (`models/`), les données (`data/`), le secret (`.env`) et les outils d'entraînement ou de test (`mlflow.db`, `mlruns/`, `.dvc/`, `.venv/`, `tests/`). Le modèle et les données sont montés au lancement par des volumes en lecture seule (`:ro`) et la clé API est fournie par `--env-file .env`, ce qui découple le cycle de vie du modèle de celui du code et empêche toute fuite de secret dans l'image.
+On ne met dans l'image `maintai:0.4.0` que le code (`maintai/`, `ui/`) et les bibliothèques d'exécution aux versions figées, tandis que `.dockerignore` laisse dehors le modèle (`models/`), les données (`data/`), le secret (`.env`) et tout l'outillage local (`mlflow.db`, `mlruns/`, `.dvc/`, `.venv/`, `tests/`). Le modèle et les données arrivent au lancement par des volumes en lecture seule (`:ro`) et la clé par `--env-file .env`, ce qui permet de changer de modèle ou de clé sans refaire `docker build` et sans jamais mettre de secret dans l'image.
 
 ## 7. Questions de compréhension
 
 1. Qu'est-ce qui entre dans l'image, et qu'est-ce qui arrive au lancement ? Donnez le moyen pour chaque élément.
-   - **Dans l'image (au `docker build`)** : le système Linux et Python 3.11 (`FROM python:3.11-slim`), les bibliothèques d'exécution figées (`COPY requirements-docker.txt` + `RUN pip install`), le code de l'API et de l'interface (`COPY maintai ./maintai`, `COPY ui ./ui`) et les chemins par défaut (`ENV`).
-   - **Au lancement (`docker run` / `docker compose up`)** : le modèle `models/` (volume `-v ./models:/app/models:ro` sur `api`), les données `data/` (volume `-v ./data:/app/data:ro` sur `ui`), le secret `MAINTAI_API_KEY` (`--env-file .env` / `env_file: .env`) et l'adresse réseau de l'API (`environment: MAINTAI_API_URL: http://api:8000`).
+   - **Dans l'image (au `docker build`, via le `Dockerfile`)** : Linux + Python 3.11 (`FROM python:3.11-slim`), les bibliothèques figées (`COPY requirements-docker.txt` puis `RUN pip install`) et le code de l'application (`COPY maintai` et `COPY ui`).
+   - **Au lancement (`docker run` ou `compose.yaml`)** : le modèle avec un volume (`-v ./models:/app/models:ro`), les données pour l'interface avec un volume (`-v ./data:/app/data:ro`), la clé API avec `--env-file .env` (`env_file: .env`) et l'adresse de l'API avec une variable d'environnement (`MAINTAI_API_URL=http://api:8000`).
+
 2. Pourquoi la clé API n'est-elle jamais dans l'image ?
-   Une image Docker a vocation à être poussée sur un registre et partagée ; toutes ses couches et variables `ENV` figées au build sont inspectables par quiconque possède l'image (`docker history`, `docker inspect`, extraction des couches). Injecter la clé au lancement via `--env-file .env` évite d'exposer le secret et permet de faire tourner la même image en développement, en recette et en production avec des clés différentes sans rebuild.
+   Une image Docker est faite pour être partagée (collègues, serveur, registre), et n'importe qui disposant de l'image peut inspecter ses couches et ses variables `ENV`. Si la clé ou `.env` entrait dedans, le secret fuiterait immédiatement, et il faudrait reconstruire l'image à chaque changement de clé.
+
 3. Livrer un modèle (TP4, TP5) : qu'est-ce que Docker ajoute à la liste ?
-   Aux TP4 et TP5, nous avions le package Python (`.whl`), les dépendances figées (`requirements.txt`), la traçabilité de l'entraînement (`MLflow`) et le versionnement des données (`DVC`), mais l'exécution dépendait encore du système d'exploitation hôte, de l'installation locale de la bonne version de Python et de la création manuelle d'un `.venv`. Docker ajoute **l'isolation et la portabilité complètes de l'environnement d'exécution** (OS Linux + Python 3.11 + bibliothèques système et Python + commande de lancement, orchestrés en multi-conteneurs via Compose), garantissant que MaintAI tourne à l'identique sur tout PC ou serveur.
+   Aux TP4 et TP5, on savait livrer le code (Git / wheel), les données (DVC), le modèle et la liste des versions exactes (MLflow / `requirements.txt`), mais il fallait encore préparer chaque machine à la main : installer la bonne version de Python, créer le `.venv`, installer les paquets et lancer deux terminaux. Docker emballe directement le système Linux, Python 3.11, les bibliothèques déjà installées et le code, et Compose démarre l'API et l'interface ensemble sur leur réseau de la même manière sur n'importe quel PC ou serveur.
 
 ## 8. Le rendu Git
 
@@ -194,4 +204,4 @@ Nous avons choisi de n'embarquer dans l'image `maintai:0.4.0` que l'environnemen
 
 ## 9. Ce qui reste flou
 
-Le rechargement sans interruption de service (*zero-downtime reload*) d'un nouveau modèle déposé dans le volume `./models` (puisque `Predictor.load` n'est appelé qu'au démarrage d'`uvicorn` dans le `lifespan`), ainsi que la mise en production de `compose.yaml` derrière un reverse-proxy HTTPS avec gestion des secrets serveur.
+Si on réentraîne le modèle et qu'on remplace `model.joblib` dans `./models` pendant que les conteneurs tournent, l'API garde l'ancien modèle en mémoire puisqu'il n'est chargé qu'une fois au démarrage : il reste à voir comment mettre à jour le modèle sans couper l'API. Même question pour un déploiement sur un vrai serveur distant (mettre du HTTPS devant les ports 8000/8501 et passer les secrets autrement qu'en copiant `.env` à la main).

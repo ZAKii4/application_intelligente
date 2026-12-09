@@ -1,44 +1,32 @@
-# ADR 005 : périmètre de l'image Docker de MaintAI (modèle en volume et exclusions `.dockerignore`)
+# ADR 005 : modèle monté par volume et exclusions de `.dockerignore`
 
 Date : 09/12/2026 · Auteurs : Khamlich Zakaria (Groupe G9)
 
 ## Contexte
 
-MaintAI doit pouvoir s'exécuter de manière identique sur n'importe quel poste ou serveur disposant de Docker, sans préparation manuelle d'un `.venv`. Lors de la construction de l'image `maintai:0.4.0`, nous devons trancher ce qui est figé dans l'image au `docker build` et ce qui reste hors de l'image, exclu par `.dockerignore` puis fourni au lancement (`docker run` / `docker compose up`).
+MaintAI doit pouvoir tourner sur un autre poste ou sur un serveur sans qu'on ait à installer Python 3.11 ni à préparer un `.venv` à la main. En construisant l'image `maintai:0.4.0`, il faut décider ce qu'on fige à l'intérieur de l'image au `docker build` et ce qu'on laisse dehors avec `.dockerignore` pour le fournir seulement au lancement.
 
 ## Options étudiées
 
-### 1. Livraison du modèle entraîné (`models/`)
+### Décision 1 : où placer le modèle (`models/`) ?
+1. **Copier le modèle dans l'image (`COPY models ./models`)** : on gagne une image tout-en-un qui démarre sans option `-v`, sans risque d'oublier le dossier du modèle ; mais on perd l'indépendance entre le code et l'entraînement : chaque nouveau run retenu (nouvelles données, nouveau seuil comme au TP5) oblige à reconstruire et redistribuer une image entière de 1,16 Go alors qu'aucune ligne de code n'a changé.
+2. **Garder le modèle hors de l'image et le monter par un volume (`-v ./models:/app/models:ro`)** : on gagne la possibilité de remplacer le modèle sans toucher à l'image ni refaire `docker build`, et `:ro` empêche le conteneur de modifier les fichiers ; en contrepartie, un conteneur lancé sans `-v` démarre sans modèle (`model_loaded: false`, erreur 503 sur `/v1/predict`), et il faut que la version de `scikit-learn` dans l'image reste bien alignée avec celle qui a écrit `model.joblib`.
 
-1. **Option A — Intégrer le modèle dans l'image (`COPY models ./models`)** :
-   - *Ce que l'on gagne* : un artefact unique et autosuffisant qui démarre sans option `-v`, avec l'assurance que le fichier `model.joblib` est toujours présent dans le conteneur.
-   - *Ce que l'on perd* : chaque ré-entraînement (nouvelles données, ajustement du seuil d'alerte ou des hyperparamètres vu au TP5) impose de reconstruire et redistribuer une image complète (~1,16 Go) alors que ni le code ni les bibliothèques n'ont changé.
-2. **Option B — Exclure le modèle de l'image et le monter par un volume en lecture seule (`-v ./models:/app/models:ro`)** :
-   - *Ce que l'on gagne* : découplage propre entre le cycle de vie du code (versionné dans l'image) et celui du modèle/des données (MLOps) ; possibilité de remplacer le modèle sans `docker build` ; protection de l'artefact grâce au montage en lecture seule (`:ro`).
-   - *Ce que l'on perd* : le conteneur dépend d'un volume externe au démarrage (si `-v` est omis, `/health` renvoie `"model_loaded": false` et `/v1/predict` échoue en `503`), et il faut veiller à ce que la version de `scikit-learn` dans l'image reste identique à celle ayant produit `model.joblib`.
-
-### 2. Filtrage du contexte de build (`.dockerignore`)
-
-1. **Option A — Contexte de build non filtré (pas de `.dockerignore` strict)** :
-   - *Ce que l'on gagne* : aucun fichier d'exclusion à maintenir ; tout le répertoire de travail est disponible lors du build.
-   - *Ce que l'on perd* : risque majeur de fuite de secrets si `.env` (`MAINTAI_API_KEY`) est copié dans une couche de l'image ; envoi au démon Docker de centaines de mégaoctets inutiles (`.venv/`, `mlruns/`, `mlflow.db`, `.dvc/`, `data/`, `.git/`) qui ralentissent le build, alourdissent l'image et invalident inutilement le cache des couches.
-2. **Option B — Exclure strictement via `.dockerignore` les secrets, données, modèles et outils de développement** :
-   - *Ce que l'on gagne* : sécurité (aucun secret dans l'image), contexte de build minimal et rapide, couches reproductibles et cache Docker préservé.
-   - *Ce que l'on perd* : nécessité de maintenir `.dockerignore` à jour et de passer explicitement la configuration et les artefacts au lancement (`--env-file`, `-v`).
+### Décision 2 : que laisser hors du build (`.dockerignore`) ?
+1. **Ne rien filtrer (pas de `.dockerignore` complet)** : aucun fichier d'exclusion à maintenir ; mais on risque d'embarquer `.env` (fuite de la clé `MAINTAI_API_KEY` dans une image partageable) et on envoie au démon Docker des centaines de mégaoctets inutiles (`.venv/`, `data/`, `mlflow.db`, `mlruns/`, `.dvc/`, `.git/`), ce qui alourdit et ralentit chaque build.
+2. **Filtrer strictement avec `.dockerignore`** : on gagne un contexte de build très léger (quelques kilooctets), un cache Docker stable et l'assurance qu'aucun secret ni fichier local n'entre dans l'image ; en contrepartie, il faut maintenir `.dockerignore` et passer explicitement au lancement ce dont le conteneur a besoin (`--env-file`, volumes).
 
 ## Décision
 
-Nous retenons l'**Option B** pour le modèle comme pour `.dockerignore` (dans la continuité du wheel Python du TP4 qui emballait le code sans le modèle) :
-
-- **Dans l'image (`maintai:0.4.0`)** : uniquement `python:3.11-slim`, les dépendances d'exécution figées de `requirements-docker.txt` (notamment `scikit-learn==1.8.0`, sans `mlflow`, `dvc` ni `pytest`) et le code applicatif (`maintai/` et `ui/`).
-- **Laissé dehors par `.dockerignore` et pourquoi** :
-  - `.env` : contient le secret `MAINTAI_API_KEY`, qui ne doit jamais figurer dans une image partageable (fourni au lancement via `--env-file .env` / `env_file: .env`).
-  - `models/` et `data/` : artefacts MLOps volumineux qui évoluent sans modification du code (fournis au lancement par des volumes en lecture seule `./models:/app/models:ro` pour `api` et `./data:/app/data:ro` pour `ui`).
-  - `mlflow.db`, `mlruns/` et `.dvc/` : base de suivi d'expériences et cache DVC servant uniquement à l'entraînement et au versionnement des données, inutiles pour servir l'API ou l'interface.
-  - `.venv/`, `__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `tests/`, `.git/`, `dist/`, `build/`, `*.egg-info/` : environnement virtuel local de l'hôte, caches, tests et fichiers Git qui gonfleraient le contexte de build ou entreraient en conflit avec l'environnement Linux du conteneur.
+- **Le modèle n'entre pas dans l'image** (même logique que le wheel du TP4) : l'image `maintai:0.4.0` ne contient que `python:3.11-slim`, les bibliothèques de service aux versions figées (`requirements-docker.txt`, avec `scikit-learn==1.8.0`) et le code (`maintai/`, `ui/`). Le modèle est monté en lecture seule au démarrage (`./models:/app/models:ro`).
+- **`.dockerignore` exclut tout ce qui est secret, évolutif ou lié au développement** :
+  - `.env` : contient `MAINTAI_API_KEY`, qui ne doit jamais entrer dans une image (passé au lancement avec `--env-file .env`) ;
+  - `models/` et `data/` : changent au rythme des données et des entraînements sans nouveau code (montés par volumes `:ro`) ;
+  - `mlflow.db`, `mlruns/` et `.dvc/` : servent uniquement à suivre les entraînements et versionner les données, pas à servir les prédictions ;
+  - `.venv/`, `tests/`, `.git/`, `__pycache__/`, `.pytest_cache/`, `dist/`, `build/`, `*.egg-info/` : fichiers locaux du poste de développement inutiles en production.
 
 ## Conséquences
 
-- **Ce que cela facilite** : mise à jour du modèle ou des données sans reconstruire l'image ; builds incrémentaux très rapides (~1 s) lorsque seul le code change grâce au cache de la couche `pip install` ; partage sécurisé de l'image sans exposition de la clé API.
-- **Ce que cela rend plus exigeant** : le lancement requiert plusieurs paramètres (ports, `env_file`, volumes), ce que nous fiabilisons en les déclarant dans `compose.yaml`.
-- **Points à surveiller** : maintenir l'alignement strict de `scikit-learn==1.8.0` entre l'environnement d'entraînement et `requirements-docker.txt`, et vérifier au déploiement que `/health` retourne bien `"model_loaded": true`.
+- Facilite : changer de modèle, de jeu de données ou de clé API sans reconstruire l'image ; builds très rapides (~1,6 s quand seul le code change) grâce au cache de `pip install` ; partage de l'image sans risque de divulguer la clé.
+- Rend plus difficile : la commande `docker run` demande plusieurs options (port, `--env-file`, `-v`) ; `compose.yaml` règle ce point en centralisant toute la configuration des deux services (`api` et `ui`).
+- À surveiller : garder `scikit-learn==1.8.0` aligné entre l'entraînement et `requirements-docker.txt`, vérifier avec `git status` que `.env` et `models/` ne sont jamais commités, et contrôler sur `/health` que `model_loaded` vaut bien `true` après démarrage.
