@@ -198,6 +198,7 @@ On ne met dans l'image `maintai:0.4.0` que le code (`maintai/`, `ui/`) et les bi
 
 ## 8. Le rendu Git
 
+- Architecture du dépôt respectée : `TPs/TP6/zakaria_khamlich/maintai-starter-tp6`, comme pour les TP2 et TP3
 - Lien de la pull request : https://github.com/ZAKii4/application_intelligente/pull/4
 - Le tag `tp6` existe sur GitHub : **oui**
 - `git status` avant le commit : `.env`, `models/` ou `data/*.csv` apparaissaient-ils ? **non** (ignorés par `.gitignore`)
