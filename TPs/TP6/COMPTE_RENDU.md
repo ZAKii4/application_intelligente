@@ -188,8 +188,8 @@ Nous avons choisi de n'embarquer dans l'image `maintai:0.4.0` que l'environnemen
 
 ## 8. Le rendu Git
 
-- Lien de la pull request : à renseigner lors de l'ouverture de la PR `tp6` sur `https://github.com/ZAKii4/application_intelligente/pulls`
-- Le tag `tp6` existe sur GitHub : à pousser après fusion de la PR (`git tag tp6 && git push --tags`)
+- Lien de la pull request : https://github.com/ZAKii4/application_intelligente/pull/4
+- Le tag `tp6` existe sur GitHub : **oui**
 - `git status` avant le commit : `.env`, `models/` ou `data/*.csv` apparaissaient-ils ? **non** (ignorés par `.gitignore`)
 
 ## 9. Ce qui reste flou
