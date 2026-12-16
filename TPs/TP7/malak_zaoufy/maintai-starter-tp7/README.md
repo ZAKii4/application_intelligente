@@ -106,12 +106,12 @@ L'image ne contient ni le modèle, ni les données, ni la clé : ils arrivent au
 
 ## Intégration continue, déploiement et surveillance (TP7)
 
-Le fichier `.github/workflows/ci.yml` est à la **racine du dépôt** (GitHub ne le lit pas ailleurs).
-À chaque push et pull request, GitHub Actions lance : `ruff check`, l'entraînement, `pytest`, `docker build`.
-Un tag `v*` publie en plus l'image sur `ghcr.io/<compte>/maintai:<tag>`.
+Le fichier `.github/workflows/ci.yml` est à la **racine du dépôt** (GitHub ne le lit pas ailleurs) et s'exécute dans `TPs/TP7/malak_zaoufy/maintai-starter-tp7`.
+À chaque push sur `main` et pull request, GitHub Actions lance : `ruff check`, la génération des données, l'entraînement, `pytest`, le téléversement de l'artefact `maintai-modele` et `docker build`.
+Un tag `v*` publie en plus l'image sur `ghcr.io/zakii4/maintai:<tag>`.
 
 ```bash
-git tag v0.5.0 && git push origin v0.5.0       # publie ghcr.io/<compte>/maintai:v0.5.0
+git tag v0.5.0 && git push origin v0.5.0       # publie ghcr.io/zakii4/maintai:v0.5.0
 ```
 
 Sur la machine de déploiement (Docker seulement), dans un dossier avec `deploy/compose.yaml`,
