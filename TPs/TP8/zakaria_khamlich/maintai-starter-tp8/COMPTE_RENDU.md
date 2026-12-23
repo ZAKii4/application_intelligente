@@ -1,6 +1,6 @@
 # Compte rendu · TP8, partie 1 : un LLM dans MaintAI, et la recherche par le sens
 
-**Groupe :** G1, groupe 9  ·  **Membres :** Zakaria Khamlich  ·  **Date :** 23/12/2026
+**Groupe :** 9  ·  **Membres :** Zakaria Khamlich  ·  **Date :** 23/12/2026
 
 > Remplissez chaque partie dans ce fichier, puis rendez-le avec la pull request du TP8.
 > Collez les sorties du terminal entre les lignes ``` (trois accents graves).
@@ -283,16 +283,16 @@ chevauchement 30, k = 3**, réévaluée en séance 11 avec le LLM dans la boucle
 3. Pourquoi faut-il le même modèle d'embedding pour l'index et pour les questions ?
 
    Chaque modèle d'embedding range les textes dans **son propre espace** : la case 17 du vecteur n'a pas de
-   sens commun entre deux modèles (et la dimension peut même différer : 1024 pour qwen3-embedding, 1024 aussi
-   pour mxbai-embed-large, mais des axes différents). Comparer une question encodée par un modèle à un index
+   sens commun entre deux modèles. Même deux modèles qui donnent des vecteurs de même longueur
+   (1024 nombres pour qwen3-embedding comme pour mxbai-embed-large) n'ont pas les mêmes axes. Comparer une question encodée par un modèle à un index
    encodé par un autre, c'est comparer des coordonnées GPS à des numéros de rue : le cosinus ne veut plus rien
    dire. Changer de modèle d'embedding impose de reconstruire l'index.
 
 4. Un score de 0,40 entre une question et un morceau : est-ce une bonne correspondance ?
 
    Pas en soi : un cosinus n'a de sens que **comparé** aux autres. Sur notre corpus, la bonne réponse obtient
-   0,58 à 0,67 (question sur la vibration), et un morceau sans rapport environ 0,33 à 0,38. Un 0,40 est donc
-   plutôt faible ici, et la question sur les chiffons montre qu'un premier résultat à 0,437 peut ne pas contenir
+   0,58 à 0,67 (question sur la vibration) ; pour la question des chiffons, `notice_tour.md`, sans rapport,
+   obtient déjà 0,351 (et le polycopié cite 0,38 pour une phrase sans rapport). Un 0,40 est donc plutôt faible ici, et la question sur les chiffons montre qu'un premier résultat à 0,437 peut ne pas contenir
    la réponse. Le seuil dépend du modèle et du corpus : il faut le mesurer, pas le deviner.
 
 
@@ -300,11 +300,18 @@ chevauchement 30, k = 3**, réévaluée en séance 11 avec le LLM dans la boucle
 
 Branche, commits, lien de la pull request, état de la CI (verte ?) :
 
-- Branche : `tp8` (dépôt `ZAKii4/application_intelligente`), projet dans `TPs/TP8/zakaria_khamlich/maintai-starter-tp8`.
-- Commits : starter + `ci.yml` du TP8 à la racine ; sprints 1 et 2 avec les **prédictions committées avant
-  les mesures** (l'historique Git le prouve) ; mesures, compte rendu et ADR 007.
-- Pull request : https://github.com/ZAKii4/application_intelligente/pull/5
-- CI : **verte** (jobs `test` et `image`) ; 73 passed en local.
+- Dépôt : `ZAKii4/application_intelligente`, projet dans `TPs/TP8/zakaria_khamlich/maintai-starter-tp8`.
+- Branche de travail : `tp8`, créée depuis `main`, puis supprimée après la fusion.
+- Commits :
+  1. `TP8 : starter (TPs/TP8/zakaria_khamlich) et ci.yml du TP8 à la racine`
+  2. `TP8 : sprints 1 et 2 (Incident, extraire_incident, decouper, chercher) et prédictions écrites avant les mesures`
+  3. `TP8 : mesures (LLM avec/sans schéma, hit@k pour 30/60/150 mots), compte rendu et ADR 007`
+
+  Les prédictions sont committées **avant** les mesures : l'historique Git le montre.
+- Pull request : https://github.com/ZAKii4/application_intelligente/pull/5, `tp8` → `main`, fusionnée
+  par un commit de fusion (pas de squash, pour garder l'ordre prédictions puis mesures).
+- CI : **verte** sur la pull request et sur `main` après la fusion (jobs `test` et `image`) ; 73 passed en local.
+- Tag : `tp8`, posé sur le commit de fusion dans `main` et poussé sur GitHub.
 - `git status` : ni `.venv/` ni `index/` (ignorés par `.gitignore`).
 
 ## 7. Ce qui reste flou
