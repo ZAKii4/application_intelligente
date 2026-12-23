@@ -26,7 +26,9 @@ Dernière ligne de `python -m pytest` avant d'écrire le moindre code :
 
 **Prédiction.** Sur les 5 messages de `messages.txt`, combien de réponses du LLM seront valides **sans** le schéma imposé ? Et avec ?
 
-Sans : …  ·  Avec : …
+Sans : **0/5**  ·  Avec : **5/5** (écrit avant toute exécution).
+
+Raison : sans schéma, un petit modèle (1,5 milliard de paramètres) a tendance à encadrer sa réponse en ```` ```json ```` et à inventer ses propres noms de champs ou valeurs (« chauffe », « high ») : Pydantic refusera. Avec `format` = le schéma, Ollama contraint le décodage : la forme sera toujours valide, mais le contenu pourra être faux (un seul symptôme possible alors que la presse 3 chauffe ET vibre).
 
 Votre classe `Incident` et votre fonction `extraire_incident` :
 
@@ -48,7 +50,7 @@ Un incident **valide mais faux** que vous avez obtenu : le message, la réponse,
 
 **Prédiction.** Avec des morceaux de 30 mots, puis de 150 mots : lequel aura le meilleur hit@3 ? le meilleur hit@1 ? Pourquoi ?
 
-…
+Écrite avant les mesures : **150 mots aura le meilleur hit@3**, **30 mots le meilleur hit@1**. Un grand morceau contient presque tout un document : s'il vient du bon document, il contient presque sûrement la réponse attendue, donc en 3 essais on la trouve. Mais son vecteur est une « moyenne » de plusieurs idées, donc moins précis pour gagner la 1re place ; un petit morceau colle mieux à une question précise, mais la réponse peut être coupée entre deux morceaux.
 
 Vos fonctions `decouper` et `chercher` :
 
