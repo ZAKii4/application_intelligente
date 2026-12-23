@@ -1,4 +1,4 @@
-# Intégration continue de MaintAI (TP7).
+# Intégration continue de MaintAI (TP7, reprise au TP8).
 # GitHub ne lit ce fichier qu'à la racine du dépôt : .github/workflows/ci.yml
 # À chaque push sur main et à chaque pull request : lint, entraînement, tests, image Docker.
 # À chaque tag v* (v0.5.0, v0.5.1...) : l'image est en plus publiée sur ghcr.io.
@@ -13,7 +13,7 @@ on:
 
 defaults:
   run:
-    working-directory: TPs/TP7/malak_zaoufy/maintai-starter-tp7
+    working-directory: TPs/TP8/zakaria_khamlich/maintai-starter-tp8          # le projet est dans ce dossier du dépôt
 
 jobs:
   test:
@@ -24,26 +24,26 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: TPs/TP7/malak_zaoufy/maintai-starter-tp7/requirements.txt
-      - run: pip install -r requirements.txt
+          cache-dependency-path: TPs/TP8/zakaria_khamlich/maintai-starter-tp8/requirements.txt
+      - run: pip install -r requirements.txt   # 3. les bibliothèques, versions figées
       - run: pip install -e .
-      - run: ruff check maintai tests ui
-      - run: python -m maintai.dataset
+      - run: ruff check maintai tests ui       # 4. le style et les erreurs simples
+      - run: python -m maintai.dataset         # 5. les données et le modèle
       - run: python -m maintai.train
-      - run: python -m pytest
+      - run: python -m pytest                  # 6. les tests : un seul échec et la CI est rouge
       - uses: actions/upload-artifact@v6       # 7. le modèle produit, téléchargeable depuis la page du run
         with:
           name: maintai-modele
           path: |
-            TPs/TP7/malak_zaoufy/maintai-starter-tp7/models/
-            TPs/TP7/malak_zaoufy/maintai-starter-tp7/data/sensors.csv
+            TPs/TP8/zakaria_khamlich/maintai-starter-tp8/models/
+            TPs/TP8/zakaria_khamlich/maintai-starter-tp8/data/sensors.csv
 
   image:
-    needs: test
+    needs: test                        # seulement si les tests sont verts
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
+      packages: write                  # le droit de publier sur ghcr.io
     steps:
       - uses: actions/checkout@v5
       - run: docker build -t maintai:ci .
