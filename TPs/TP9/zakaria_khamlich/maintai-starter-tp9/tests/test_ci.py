@@ -33,8 +33,9 @@ def test_workflow_runs_on_push_and_pull_request():
 def test_workflow_works_in_the_project_folder():
     wf = workflow()
     expected = ROOT.relative_to(repo_root()).as_posix()
-    if expected != ".":                        # dans le dépôt du groupe : TP/TP9
-        assert wf["defaults"]["run"]["working-directory"] == expected
+    if expected != ".":
+        projects = wf["jobs"]["test"]["strategy"]["matrix"]["project"]
+        assert expected in projects
 
 
 def test_workflow_lints_tests_and_builds_the_image():
