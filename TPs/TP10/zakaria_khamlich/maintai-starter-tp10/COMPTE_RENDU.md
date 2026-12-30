@@ -1,6 +1,6 @@
 # Compte rendu · TP10 : MaintAI 1.0, mesuré, expliqué, documenté
 
-**Groupe :** TP10 · **Membres :** équipe MaintAI · **Date :** 30/12/2026
+**Groupe :** TP10 · **Membres :** Zakaria Khamlich · **Date :** 30/12/2026
 
 ## 1. Mise en place
 
@@ -81,14 +81,15 @@ Résultat final :
 133 passed, 4 warnings
 ```
 
-La fiche [docs/model_card.md](/Users/zakiii/Downloads/maintai-starter-tp10/docs/model_card.md) est remplie.
+La fiche [docs/model_card.md](docs/model_card.md) est remplie.
 
-Le starter reçu n'est pas un dépôt Git et ne contient aucune URL distante : le push, la pull request, la CI
-GitHub, la publication ghcr.io et le tag distant ne peuvent pas être réalisés depuis cet emplacement.
+Le TP10 est intégré dans `TPs/TP10/zakaria_khamlich/maintai-starter-tp10`, conformément à la structure des TP
+précédents. La branche `tp10` a été poussée, la pull request #8 a été fusionnée dans `main`, la CI est verte et
+le tag `v1.0.0` est publié.
 
 ## 5. Décision : ADR 009
 
-L'ADR [009-seuil-par-le-cout.md](/Users/zakiii/Downloads/maintai-starter-tp10/docs/adr/009-seuil-par-le-cout.md)
+L'ADR [009-seuil-par-le-cout.md](docs/adr/009-seuil-par-le-cout.md)
 retient 0,15 pour 10 000 DH par panne ratée et 1 500 DH par fausse alerte. Sur le jeu de test, ce seuil produit
 119 vraies alertes, 119 fausses alertes et 17 pannes ratées, pour 348 500 DH sur 1 000 relevés.
 
@@ -104,14 +105,18 @@ retient 0,15 pour 10 000 DH par panne ratée et 1 500 DH par fausse alerte. Sur 
 
 ## 7. Le rendu Git
 
-Non disponible : aucun dépôt Git ni remote n'est fourni avec le starter. Le projet est validé localement avec
-133 tests réussis ; la branche, la pull request, la CI verte et l'image publiée restent à effectuer dans le dépôt
-du cours.
+Le projet est livré dans le dépôt `ZAKii4/application_intelligente` :
 
-## 8. Ce qui reste à faire hors environnement local
+- branche : `tp10` puis fusion dans `main`
+- pull request : https://github.com/ZAKii4/application_intelligente/pull/8
+- commit de fusion : `cb4e31a`
+- CI : verte sur `main` et sur le tag `v1.0.0`
+- tag : `v1.0.0`
+- image : `ghcr.io/zaki4/maintai:v1.0.0`
 
-- placer le projet dans `TP/TP10` du dépôt de cours ;
-- créer la branche `tp10`, pousser et ouvrir la pull request vers `main` ;
-- faire passer la CI et publier le tag `v1.0.0` ;
-- intégrer le projet sur une machine propre et répéter la démonstration ;
-- fournir le rapport final, le tag `v1.0` de votre projet et l'adresse déployée.
+## 8. Ce qui reste à faire pour le projet final
+
+- intégrer votre propre projet sur une machine propre avec `docker compose up` ;
+- répéter la démonstration de bout en bout ;
+- fournir le rapport final, le tag `v1.0` de votre projet et l'adresse déployée ;
+- préparer la soutenance de 8 minutes de démonstration, 5 minutes de questions et 2 minutes de changement.
