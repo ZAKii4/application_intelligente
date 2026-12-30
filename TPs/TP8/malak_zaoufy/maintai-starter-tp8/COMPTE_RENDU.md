@@ -231,7 +231,8 @@ Voir [docs/adr/007-taille-des-morceaux.md](docs/adr/007-taille-des-morceaux.md) 
 
 - **Dépôt :** https://github.com/ZAKii4/application_intelligente
 - **Emplacement (selon l'arborescence du dépôt) :** `TPs/TP8/malak_zaoufy/maintai-starter-tp8` (et `.github/workflows/ci.yml` à la racine pointant vers ce dossier)
-- **Branche :** `main`
+- **Branche :** `main` (commit `d540b21`)
+- **État de la CI GitHub Actions :** **verte (`success`)** — jobs `test` et `image` réussis : https://github.com/ZAKii4/application_intelligente/actions/runs/52725541659
 - **Vérifications locales avant push :** `ruff check maintai tests ui` (`All checks passed!`), `python -m pytest` (`73 passed`), `git status` propre (ni `.venv/`, ni `index/`, ni `models/`, ni `data/*.csv`).
 
 ## 7. Ce qui reste flou
