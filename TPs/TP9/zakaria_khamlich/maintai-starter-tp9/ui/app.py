@@ -24,7 +24,11 @@ def charger(path) -> pd.DataFrame:
 with st.sidebar:
     # Dans Docker Compose, l'API s'appelle « api » : localhost serait le conteneur de l'interface lui-même
     url = st.text_input("URL de l'API", os.getenv("MAINTAI_API_URL", "http://localhost:8000"))
-    cle = st.text_input("Clé API", type="password")
+    cle = st.text_input(
+        "Clé API",
+        value=os.getenv("MAINTAI_API_KEY", ""),
+        type="password",
+    )
 
 onglet_donnees, onglet_prediction, onglet_assistant = st.tabs(["Données", "Prédiction", "Assistant"])
 
