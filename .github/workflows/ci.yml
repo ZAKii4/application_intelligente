@@ -35,7 +35,7 @@ jobs:
         working-directory: ${{ matrix.project }}
       - uses: actions/upload-artifact@v6
         with:
-          name: maintai-modele-${{ matrix.project }}
+          name: maintai-modele-${{ strategy.job-index }}
           path: |
             ${{ matrix.project }}/models/
             ${{ matrix.project }}/data/sensors.csv
