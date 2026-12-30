@@ -16,6 +16,7 @@ jobs:
     strategy:
       matrix:
         project:
+          - TPs/TP7/zakaria_khamlich/maintai-starter-tp7
           - TPs/TP9/malak_zaoufy/maintai-starter-tp9
           - TPs/TP9/zakaria_khamlich/maintai-starter-tp9
           - TPs/TP10/zakaria_khamlich/maintai-starter-tp10
@@ -51,6 +52,7 @@ jobs:
     strategy:
       matrix:
         project:
+          - TPs/TP7/zakaria_khamlich/maintai-starter-tp7
           - TPs/TP9/malak_zaoufy/maintai-starter-tp9
           - TPs/TP9/zakaria_khamlich/maintai-starter-tp9
           - TPs/TP10/zakaria_khamlich/maintai-starter-tp10
