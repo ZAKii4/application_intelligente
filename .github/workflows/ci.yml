@@ -13,35 +13,54 @@ defaults:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project:
+          - TPs/TP9/malak_zaoufy/maintai-starter-tp9
+          - TPs/TP9/zakaria_khamlich/maintai-starter-tp9
+          - TPs/TP10/zakaria_khamlich/maintai-starter-tp10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: TPs/TP10/zakaria_khamlich/maintai-starter-tp10/requirements.txt
+          cache-dependency-path: ${{ matrix.project }}/requirements.txt
       - run: pip install -r requirements.txt
+        working-directory: ${{ matrix.project }}
       - run: pip install -e .
+        working-directory: ${{ matrix.project }}
       - run: ruff check maintai tests ui
+        working-directory: ${{ matrix.project }}
       - run: python -m maintai.dataset
+        working-directory: ${{ matrix.project }}
       - run: python -m maintai.train
+        working-directory: ${{ matrix.project }}
       - run: python -m pytest
+        working-directory: ${{ matrix.project }}
       - uses: actions/upload-artifact@v6
         with:
-          name: maintai-modele
+          name: maintai-modele-${{ strategy.job-index }}
           path: |
-            TPs/TP10/zakaria_khamlich/maintai-starter-tp10/models/
-            TPs/TP10/zakaria_khamlich/maintai-starter-tp10/data/sensors.csv
+            ${{ matrix.project }}/models/
+            ${{ matrix.project }}/data/sensors.csv
 
   image:
     needs: test
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project:
+          - TPs/TP9/malak_zaoufy/maintai-starter-tp9
+          - TPs/TP9/zakaria_khamlich/maintai-starter-tp9
+          - TPs/TP10/zakaria_khamlich/maintai-starter-tp10
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v5
       - run: docker build -t maintai:ci .
+        working-directory: ${{ matrix.project }}
       - name: Publier l'image (tags v* seulement)
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
