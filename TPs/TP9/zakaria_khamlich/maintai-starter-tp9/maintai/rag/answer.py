@@ -6,11 +6,11 @@ Usage : python -m maintai.rag.answer "Que faire si la vibration dépasse 15 mm/s
 import argparse
 import sys
 
-from pydantic import BaseModel, Field, ValidationError  # noqa: F401 (sprint 1)
+from pydantic import BaseModel, Field, ValidationError
 
 from maintai.config import get_settings
 from maintai.llm import LLM, ollama
-from maintai.rag.index import Embedder, Index, chercher, ollama_embed  # noqa: F401 (sprint 1)
+from maintai.rag.index import Embedder, Index, chercher, ollama_embed
 
 PAS_TROUVE = "Je ne trouve pas la réponse dans les documents."
 SCORE_MIN = 0.35          # sous ce cosinus, un morceau est trop loin de la question pour être donné au LLM

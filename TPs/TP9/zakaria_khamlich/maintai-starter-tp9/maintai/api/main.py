@@ -19,10 +19,10 @@ from maintai.api.schemas import (
 )
 from maintai.api.security import require_admin, require_api_key
 from maintai.config import get_settings
-from maintai.llm import LLM, Incident, extraire_incident, ollama_incident  # noqa: F401 (sprint 2)
+from maintai.llm import LLM, Incident, extraire_incident, ollama_incident
 from maintai.monitoring import RequestStats, log_prediction, logger
 from maintai.predict import Predictor
-from maintai.rag.answer import Reponse, ollama_reponse, repondre  # noqa: F401 (sprint 2)
+from maintai.rag.answer import Reponse, ollama_reponse, repondre
 from maintai.rag.index import Embedder, Index, construire_index, ollama_embed
 
 state: dict = {}
